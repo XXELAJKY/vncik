@@ -21,6 +21,11 @@ public sealed class Database
               reason TEXT NOT NULL, view_only INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """);
+        // Databázy z verzie 0.2 a starších nemajú v histórii port.
+        using var check = db.CreateCommand();
+        check.CommandText = "SELECT COUNT(*) FROM pragma_table_info('history') WHERE name='port'";
+        if ((long)check.ExecuteScalar()! == 0)
+            Run(db, "ALTER TABLE history ADD COLUMN port INTEGER NOT NULL DEFAULT 5900", null);
     }
 
     public static string DefaultPath =>
@@ -99,21 +104,21 @@ public sealed class Database
     public void AddHistory(HistoryEntry e)
     {
         using var db = Open();
-        Run(db, "INSERT INTO history(time_utc,computer,address,reason,view_only) VALUES($t,$c,$a,$r,$v)", null,
-            ("$t", e.TimeUtc.ToString("O")), ("$c", e.Computer), ("$a", e.Address), ("$r", e.Reason), ("$v", e.ViewOnly ? 1 : 0));
+        Run(db, "INSERT INTO history(time_utc,computer,address,reason,view_only,port) VALUES($t,$c,$a,$r,$v,$p)", null,
+            ("$t", e.TimeUtc.ToString("O")), ("$c", e.Computer), ("$a", e.Address), ("$r", e.Reason), ("$v", e.ViewOnly ? 1 : 0), ("$p", e.Port));
     }
 
     public List<HistoryEntry> History(int limit = 200)
     {
         using var db = Open();
         using var cmd = db.CreateCommand();
-        cmd.CommandText = "SELECT time_utc,computer,address,reason,view_only FROM history ORDER BY id DESC LIMIT $n";
+        cmd.CommandText = "SELECT time_utc,computer,address,reason,view_only,port FROM history ORDER BY id DESC LIMIT $n";
         cmd.Parameters.AddWithValue("$n", limit);
         using var r = cmd.ExecuteReader();
         var list = new List<HistoryEntry>();
         while (r.Read())
             list.Add(new HistoryEntry(DateTime.Parse(r.GetString(0), null, System.Globalization.DateTimeStyles.RoundtripKind),
-                r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt64(4) != 0));
+                r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt64(4) != 0, r.GetInt32(5)));
         return list;
     }
 

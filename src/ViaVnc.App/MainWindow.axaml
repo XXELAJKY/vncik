@@ -3,7 +3,8 @@
         Background="#F4F6F9" Foreground="#14202E" FontSize="14">
   <DockPanel>
     <Border DockPanel.Dock="Top" Background="#0E2A47" Height="60" Padding="16,0">
-      <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+      <DockPanel>
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Width="204">
         <Canvas Width="30" Height="30">
           <Ellipse Canvas.Left="4" Canvas.Top="4" Width="22" Height="22" Stroke="White" StrokeThickness="4" />
           <Ellipse Canvas.Left="10" Canvas.Top="10" Width="10" Height="10" Fill="#0A9BB0" />
@@ -11,10 +12,15 @@
         </Canvas>
         <TextBlock Text="Via.VNC" Foreground="White" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
       </StackPanel>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MaxWidth="560" HorizontalAlignment="Left" Width="560" VerticalAlignment="Center">
+        <TextBox x:Name="Quick" MaxLength="260" Background="White" PlaceholderText="Rýchle pripojenie: IP alebo názov počítača" />
+        <Button Grid.Column="1" x:Name="QuickButton" Classes="primary" Content="Pripojiť" />
+      </Grid>
+      </DockPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#DDE3EA" BorderThickness="0,1,0,0" Padding="12,4">
       <DockPanel>
-        <TextBlock DockPanel.Dock="Right" Text="Verzia 0.2" FontSize="12" Foreground="#5B6B7D" />
+        <TextBlock DockPanel.Dock="Right" Text="Verzia 0.3" FontSize="12" Foreground="#5B6B7D" />
         <TextBlock x:Name="Status" FontSize="12" Foreground="#5B6B7D" TextTrimming="CharacterEllipsis" />
       </DockPanel>
     </Border>

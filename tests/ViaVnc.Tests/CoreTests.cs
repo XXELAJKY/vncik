@@ -103,6 +103,57 @@ public sealed class CoreTests : IDisposable
         Assert.False(info.UseShellExecute);
     }
 
+    [Theory]
+    [InlineData("192.0.2.5", "192.0.2.5", 5900)]
+    [InlineData(" pc-demo-01 ", "pc-demo-01", 5900)]
+    [InlineData("192.0.2.5:1", "192.0.2.5", 5901)]
+    [InlineData("192.0.2.5:5902", "192.0.2.5", 5902)]
+    [InlineData("192.0.2.5::80", "192.0.2.5", 80)]
+    [InlineData("2001:db8::5", "2001:db8::5", 5900)]
+    [InlineData("[2001:db8::5]:5901", "2001:db8::5", 5901)]
+    public void ParsesQuickConnectInput(string input, string host, int port)
+    {
+        var target = Computer.ParseTarget(input);
+        Assert.NotNull(target);
+        Assert.Equal((host, port), (target.Address, target.Port));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("-x")]
+    [InlineData("pc demo")]
+    [InlineData("192.0.2.5:abc")]
+    [InlineData("192.0.2.5:70000")]
+    [InlineData("[2001:db8::5")]
+    public void RejectsBadQuickConnectInput(string input) => Assert.Null(Computer.ParseTarget(input));
+
+    [Fact]
+    public void UpgradesHistoryFromOlderVersion()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"viavnc-old-{Guid.NewGuid():N}.db");
+        try
+        {
+            using (var old = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                old.Open();
+                using var cmd = old.CreateCommand();
+                cmd.CommandText = "CREATE TABLE history(id INTEGER PRIMARY KEY, time_utc TEXT NOT NULL, computer TEXT NOT NULL, " +
+                                  "address TEXT NOT NULL, reason TEXT NOT NULL, view_only INTEGER NOT NULL);" +
+                                  "INSERT INTO history VALUES(1,'2026-01-01T10:00:00.0000000Z','PC-DEMO-01','192.0.2.21','',0)";
+                cmd.ExecuteNonQuery();
+            }
+            var db = new Database(path);
+            Assert.Equal(5900, Assert.Single(db.History()).Port);
+            db.AddHistory(new HistoryEntry(DateTime.UtcNow, "192.0.2.5", "192.0.2.5", "", false, 5901));
+            Assert.Equal(5901, new Database(path).History()[0].Port);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public void KeepsHistoryAndSettings()
     {

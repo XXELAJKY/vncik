@@ -39,15 +39,20 @@ internal static class Dialogs
         return window.ShowDialog<(string, bool)?>(owner);
     }
 
-    public static Task History(Window owner, List<HistoryEntry> history)
+    /// <summary>Zobrazí históriu. Vráti záznam, ktorý sa má pridať do zoznamu, alebo null.</summary>
+    public static Task<HistoryEntry?> History(Window owner, List<HistoryEntry> history)
     {
-        var lines = history.Select(h => $"{h.TimeUtc.ToLocalTime():dd.MM.yyyy HH:mm}  {h.Computer} ({h.Address})" +
+        var lines = history.Select(h => $"{h.TimeUtc.ToLocalTime():dd.MM.yyyy HH:mm}  {h.Computer} " +
+                                        $"({h.Address}{(h.Port == 5900 ? "" : $", port {h.Port}")})" +
                                         $"{(h.ViewOnly ? " · sledovanie" : "")}{(h.Reason.Length > 0 ? " · " + h.Reason : "")}");
         var list = new ListBox { ItemsSource = lines.ToList(), Height = 360 };
+        var add = new Button { Content = "+ Pridať do zoznamu", IsEnabled = false };
         var close = new Button { Content = "Zavrieť", IsCancel = true };
-        var window = Create("História pripojení", 640, list, Buttons(close));
-        close.Click += (_, _) => window.Close();
-        return window.ShowDialog(owner);
+        var window = Create("História pripojení", 640, list, Buttons(add, close));
+        list.SelectionChanged += (_, _) => add.IsEnabled = list.SelectedIndex >= 0;
+        add.Click += (_, _) => window.Close(list.SelectedIndex >= 0 ? history[list.SelectedIndex] : null);
+        close.Click += (_, _) => window.Close(null);
+        return window.ShowDialog<HistoryEntry?>(owner);
     }
 
     public static Task<Computer?> Edit(Window owner, Computer c)

@@ -12,7 +12,7 @@ internal sealed class SessionWindow : Window
     private readonly CancellationTokenSource _cancel = new();
     private readonly RfbClient _client;
 
-    public SessionWindow(RfbClient client, Computer computer, bool viewOnly)
+    public SessionWindow(RfbClient client, Computer computer, bool viewOnly, Func<Window, Task<bool>>? addToList = null)
     {
         _client = client;
         Title = $"{computer.Name} ({computer.Address}) – Via.VNC{(viewOnly ? " – iba sledovanie" : "")}";
@@ -50,6 +50,16 @@ internal sealed class SessionWindow : Window
         bar.Children.Add(disconnect);
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         left.Children.AddRange([actual, cad]);
+        if (addToList is not null)
+        {
+            var add = new Button { Content = "+ Pridať do zoznamu", Focusable = false };
+            add.Click += async (_, _) =>
+            {
+                if (await addToList(this)) add.IsVisible = false;
+                view.Focus();
+            };
+            left.Children.Add(add);
+        }
         left.Children.Add(new TextBlock
         {
             Text = "Spojenie nie je šifrované", Foreground = Brush.Parse("#8A5A00"),

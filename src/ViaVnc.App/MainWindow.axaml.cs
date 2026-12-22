@@ -55,7 +55,13 @@ public partial class MainWindow : Window
         ViewerButton.Content = OperatingSystem.IsMacOS() ? "Nastaviť TigerVNC…" : "Nastaviť TightVNC…";
         ViewerButton.Click += async (_, _) => await ChooseViewer();
         ExternalButton.Click += (_, _) => ConnectExternal();
-        HistoryButton.Click += async (_, _) => await Guard(() => Dialogs.History(this, _db.History()));
+        HistoryButton.Click += async (_, _) => await Guard(async () =>
+        {
+            if (await Dialogs.History(this, _db.History()) is { } entry)
+                await AddToList(this, new Computer { Name = entry.Computer, Address = entry.Address, Port = entry.Port });
+        });
+        QuickButton.Click += (_, _) => QuickConnect();
+        Quick.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; QuickConnect(); } };
 
         Reload();
     }
@@ -191,7 +197,7 @@ public partial class MainWindow : Window
         var path = ViewerPath();
         if (Selected is not { } c || path.Length == 0) return Task.CompletedTask;
         using var process = Process.Start(Viewer.StartInfo(path, c, viewOnly: false));
-        _db.AddHistory(new HistoryEntry(DateTime.UtcNow, c.Name, c.Address, Reason.Text?.Trim() ?? "", false));
+        _db.AddHistory(new HistoryEntry(DateTime.UtcNow, c.Name, c.Address, Reason.Text?.Trim() ?? "", false, c.Port));
         Reason.Text = "";
         Reload(c.Id);
         Status.Text = $"Spustený {ViewerName} pre {c.Name}.";
@@ -199,15 +205,35 @@ public partial class MainWindow : Window
     });
 
     // Heslá sú len v pamäti, do zatvorenia programu. Na disk sa nezapisujú.
-    private readonly Dictionary<long, string> _passwords = [];
+    private readonly Dictionary<(string, int), string> _passwords = [];
     private bool _connecting;
 
     private async void Connect(bool viewOnly) => await Guard(async () =>
     {
-        if (Selected is not { } c || _connecting) return;
+        if (Selected is not { } c) return;
+        if (await ConnectTo(c, viewOnly, Reason.Text?.Trim() ?? "")) Reason.Text = "";
+    });
+
+    private async void QuickConnect() => await Guard(async () =>
+    {
+        if (Computer.ParseTarget(Quick.Text ?? "") is not { } target)
+        {
+            await Dialogs.Message(this, "Zadajte IP adresu alebo názov počítača, prípadne s portom (napríklad 192.0.2.10:5901).");
+            return;
+        }
+        // Ak už v zozname je, použije sa uložený záznam s jeho názvom.
+        await ConnectTo(Find(target) ?? target, viewOnly: false, reason: "");
+    });
+
+    private Computer? Find(Computer target) => _computers.FirstOrDefault(c =>
+        c.Port == target.Port && string.Equals(c.Address, target.Address, StringComparison.OrdinalIgnoreCase));
+
+    private async Task<bool> ConnectTo(Computer c, bool viewOnly, string reason)
+    {
+        if (_connecting) return false;
         _connecting = true;
-        ConnectButton.IsEnabled = WatchButton.IsEnabled = false;
-        var reason = Reason.Text?.Trim() ?? "";
+        ConnectButton.IsEnabled = WatchButton.IsEnabled = QuickButton.IsEnabled = false;
+        var key = (c.Address.ToLowerInvariant(), c.Port);
         Status.Text = $"Pripájam sa na {c.Name}…";
         try
         {
@@ -215,30 +241,48 @@ public partial class MainWindow : Window
             var remember = false;
             var client = await RfbClient.ConnectAsync(c.Address, c.Port, async () =>
             {
-                if (_passwords.TryGetValue(c.Id, out var known)) return known;
+                if (_passwords.TryGetValue(key, out var known)) return known;
                 if (await Dialogs.Password(this, c.Name) is not { } answer) return null;
                 (entered, remember) = answer;
                 return entered;
             });
-            if (remember && entered is not null) _passwords[c.Id] = entered;
-            _db.AddHistory(new HistoryEntry(DateTime.UtcNow, c.Name, c.Address, reason, viewOnly));
-            Reason.Text = "";
-            Reload(c.Id);
-            new SessionWindow(client, c, viewOnly).Show();
+            if (remember && entered is not null) _passwords[key] = entered;
+            _db.AddHistory(new HistoryEntry(DateTime.UtcNow, c.Name, c.Address, reason, viewOnly, c.Port));
+            Reload(c.Id == 0 ? null : c.Id);
+            new SessionWindow(client, c, viewOnly, c.Id == 0 ? owner => AddToList(owner, c) : null).Show();
+            return true;
         }
         catch (VncAuthException)
         {
-            _passwords.Remove(c.Id);
+            _passwords.Remove(key);
             throw;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { return false; }
         finally
         {
             _connecting = false;
-            ConnectButton.IsEnabled = WatchButton.IsEnabled = true;
+            ConnectButton.IsEnabled = WatchButton.IsEnabled = QuickButton.IsEnabled = true;
             Status.Text = "";
         }
-    });
+    }
+
+    /// <summary>Uloží adresu z rýchleho pripojenia alebo z histórie do zoznamu. Vráti true, ak v ňom potom je.</summary>
+    private async Task<bool> AddToList(Window owner, Computer draft)
+    {
+        if (Find(draft) is { } existing)
+        {
+            await Dialogs.Message(owner, $"Táto adresa už v zozname je ({existing.Name}).");
+            return true;
+        }
+        var added = false;
+        await Guard(async () =>
+        {
+            if (await Dialogs.Edit(owner, draft) is not { } edited) return;
+            Reload(_db.Save(edited));
+            added = true;
+        });
+        return added;
+    }
 
     private async Task Edit(Computer computer) => await Guard(async () =>
     {
