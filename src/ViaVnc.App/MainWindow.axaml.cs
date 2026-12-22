@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Net.Sockets;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -50,6 +52,9 @@ public partial class MainWindow : Window
         ImportButton.Click += async (_, _) => await Guard(Import);
         ExportButton.Click += async (_, _) => await Guard(Export);
         RefreshButton.Click += async (_, _) => await Guard(Probe);
+        ViewerButton.Content = OperatingSystem.IsMacOS() ? "Nastaviť TigerVNC…" : "Nastaviť TightVNC…";
+        ViewerButton.Click += async (_, _) => await ChooseViewer();
+        ExternalButton.Click += (_, _) => ConnectExternal();
         HistoryButton.Click += async (_, _) => await Guard(() => Dialogs.History(this, _db.History()));
 
         Reload();
@@ -109,6 +114,8 @@ public partial class MainWindow : Window
         DetailPlace.Text = string.Join(" · ", new[] { c.Department, c.Room }.Where(v => v.Length > 0));
         DetailInfo.Text = $"Adresa: {c.Address}\nPort: {c.Port}\nSystém: {c.System}\nŠifrovanie: nie" +
                           (c.Note.Length > 0 ? $"\nPoznámka: {c.Note}" : "");
+        ExternalButton.IsVisible = ViewerPath().Length > 0;
+        ExternalButton.Content = $"Otvoriť cez {ViewerName}";
         FavoriteButton.Content = c.Favorite ? "Odobrať z obľúbených" : "Pridať medzi obľúbené";
     }
 
@@ -158,6 +165,38 @@ public partial class MainWindow : Window
         }
         finally { RefreshButton.IsEnabled = true; }
     }
+
+    private static string ViewerName => OperatingSystem.IsMacOS() ? "TigerVNC Viewer" : "TightVNC Viewer";
+
+    private string ViewerPath()
+    {
+        var saved = _db.GetSetting("viewer");
+        return saved.Length > 0 && File.Exists(saved) ? saved : Viewer.Detect();
+    }
+
+    private async Task ChooseViewer() => await Guard(async () =>
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = $"Vyberte spustiteľný súbor ({(OperatingSystem.IsMacOS() ? "vncviewer v TigerVNC.app" : "tvnviewer.exe")})",
+        });
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
+        _db.SetSetting("viewer", path);
+        ShowDetails();
+        Status.Text = $"Vlastný prehliadač: {path}";
+    });
+
+    private async void ConnectExternal() => await Guard(() =>
+    {
+        var path = ViewerPath();
+        if (Selected is not { } c || path.Length == 0) return Task.CompletedTask;
+        using var process = Process.Start(Viewer.StartInfo(path, c, viewOnly: false));
+        _db.AddHistory(new HistoryEntry(DateTime.UtcNow, c.Name, c.Address, Reason.Text?.Trim() ?? "", false));
+        Reason.Text = "";
+        Reload(c.Id);
+        Status.Text = $"Spustený {ViewerName} pre {c.Name}.";
+        return Task.CompletedTask;
+    });
 
     // Heslá sú len v pamäti, do zatvorenia programu. Na disk sa nezapisujú.
     private readonly Dictionary<long, string> _passwords = [];
@@ -254,7 +293,7 @@ public partial class MainWindow : Window
     {
         try { await action(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException or ArgumentException
-                                       or InvalidOperationException or InvalidDataException or SocketException
+                                       or InvalidOperationException or InvalidDataException or SocketException or Win32Exception
                                        or System.Text.Json.JsonException or Microsoft.Data.Sqlite.SqliteException)
         {
             await Dialogs.Message(this, e.Message);

@@ -6,7 +6,8 @@ Lokálny program pre Windows a macOS bez vlastného servera a bez platených lic
 ## Ako to funguje
 - Technik vyberie počítač a Via.VNC zobrazí jeho plochu vo vlastnom okne (vstavaný klient protokolu VNC).
 - Na klientskych počítačoch beží TightVNC server; na strane technika sa nič ďalšie neinštaluje.
-- Zatiaľ bez prenosu súborov a schránky.
+- Voliteľne sa dá spojenie otvoriť vo vlastnom TightVNC Vieweri (na Macu TigerVNC).
+- Vstavaný prehliadač je zatiaľ bez prenosu súborov a schránky.
 - Ovládaný Mac potrebuje zapnuté Zdieľanie obrazovky.
 
 ## Funkcie

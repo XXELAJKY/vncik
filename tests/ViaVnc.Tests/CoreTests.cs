@@ -93,6 +93,16 @@ public sealed class CoreTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("tvnviewer.exe", "-viewonly=yes")]
+    [InlineData("vncviewer", "-ViewOnly=1")]
+    public void BuildsViewerArguments(string exe, string flag)
+    {
+        var info = Viewer.StartInfo(exe, Demo() with { Port = 5901 }, viewOnly: true);
+        Assert.Equal(["192.0.2.21::5901", flag], info.ArgumentList);
+        Assert.False(info.UseShellExecute);
+    }
+
     [Fact]
     public void KeepsHistoryAndSettings()
     {

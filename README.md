@@ -11,6 +11,8 @@ Lokálny správca vzdialených pripojení pre Windows a macOS. Pripája sa na ex
 
 Prehliadač vzdialenej plochy je súčasťou programu, nič ďalšie netreba inštalovať. Na klientskych počítačoch beží TightVNC server. Na Macu treba v Zdieľaní obrazovky povoliť prístup s VNC heslom.
 
+Kto chce, môže popri vstavanom použiť vlastný nainštalovaný TightVNC Viewer (na Macu TigerVNC Viewer): nájde sa sám alebo sa vyberie tlačidlom *Nastaviť TightVNC…*, a potom pribudne tlačidlo *Otvoriť cez TightVNC Viewer*.
+
 Heslo sa neukladá na disk (voliteľne sa pamätá do zatvorenia programu). Spojenie nie je šifrované. Schránka a prenos súborov zatiaľ nie sú.
 
 ## Vývoj
