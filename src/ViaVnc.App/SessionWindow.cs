@@ -18,7 +18,7 @@ internal sealed class SessionWindow : Window
         Title = $"{computer.Name} ({computer.Address}) – Via.VNC{(viewOnly ? " – iba sledovanie" : "")}";
         Width = 1280;
         Height = 800;
-        Background = Brush.Parse("#F4F6F9");
+        Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://Via.VNC/Assets/icon.png")));
 
         var view = new RemoteView(client, viewOnly);
         var scroll = new ScrollViewer
@@ -41,7 +41,7 @@ internal sealed class SessionWindow : Window
         cad.Click += (_, _) => view.SendCtrlAltDel();
         var disconnect = new Button
         {
-            Content = "Odpojiť", Focusable = false, Background = Brush.Parse("#A4262C"), Foreground = Brushes.White,
+            Content = "Odpojiť", Focusable = false, Background = Brush.Parse("#A4262C"), BorderBrush = Brush.Parse("#A4262C"), Foreground = Brushes.White,
         };
         disconnect.Click += (_, _) => Close();
 

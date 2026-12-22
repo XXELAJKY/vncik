@@ -12,7 +12,7 @@ namespace ViaVnc.App;
 
 public partial class MainWindow : Window
 {
-    private sealed record Group(string Title, Func<Computer, bool> Filter)
+    private sealed record Group(string Title, Func<Computer, bool> Filter, bool WithUnsaved = false)
     {
         public int Count { get; init; }
     }
@@ -21,6 +21,9 @@ public partial class MainWindow : Window
     private readonly Dictionary<long, bool> _online = [];
     private List<Computer> _computers = [];
     private List<HistoryEntry> _history = [];
+    // Adresy z rýchleho pripojenia, ktoré nie sú v zozname (záporné Id), pre skupinu Nedávne.
+    private List<Computer> _unsaved = [];
+    private readonly Dictionary<long, DateTime> _lastUsed = [];
     private bool _loading;
 
     public MainWindow() : this(new Database(Database.DefaultPath)) { }
@@ -52,8 +55,21 @@ public partial class MainWindow : Window
         ImportButton.Click += async (_, _) => await Guard(Import);
         ExportButton.Click += async (_, _) => await Guard(Export);
         RefreshButton.Click += async (_, _) => await Guard(Probe);
-        ViewerButton.Content = OperatingSystem.IsMacOS() ? "Nastaviť TigerVNC…" : "Nastaviť TightVNC…";
-        ViewerButton.Click += async (_, _) => await ChooseViewer();
+        SettingsButton.Click += async (_, _) => await Guard(OpenSettings);
+        AboutButton.Click += async (_, _) => await Guard(() => Dialogs.About(this));
+        AddRecentButton.Click += async (_, _) => await Guard(async () =>
+        {
+            if (Selected is { Id: < 0 } c) await AddToList(this, c with { Id = 0 });
+        });
+        UpdateButton.Click += async (_, _) => await Guard(InstallUpdate);
+        VersionText.Text = $"Verzia {Updates.Current.ToString(3)}";
+        ApplyTheme(_db.GetSetting("theme"));
+        Opened += async (_, _) =>
+        {
+            Updater.CleanUp();
+            SplashWindow.ShowIfDue(this, _db);
+            if (_db.GetSetting("updates") != "0") await CheckUpdates(quiet: true);
+        };
         ExternalButton.Click += (_, _) => ConnectExternal();
         HistoryButton.Click += async (_, _) => await Guard(async () =>
         {
@@ -72,20 +88,35 @@ public partial class MainWindow : Window
     {
         _computers = _db.Computers();
         _history = _db.History();
-        var recent = _history.Select(h => h.Address).Distinct().Take(10).ToHashSet();
+        var known = _computers.Select(AddressKey).ToHashSet();
+        var recentEntries = _history.DistinctBy(h => (h.Address.ToLowerInvariant(), h.Port)).Take(15).ToList();
+        var recent = recentEntries.Select(h => (h.Address.ToLowerInvariant(), h.Port)).ToHashSet();
+        _lastUsed.Clear();
+        _unsaved = [];
+        foreach (var h in recentEntries)
+        {
+            var key = (h.Address.ToLowerInvariant(), h.Port);
+            var c = _computers.FirstOrDefault(x => AddressKey(x) == key);
+            if (c is null)
+            {
+                c = new Computer { Id = -(_unsaved.Count + 1), Name = h.Computer, Address = h.Address, Port = h.Port, System = "" };
+                _unsaved.Add(c);
+            }
+            _lastUsed[c.Id] = h.TimeUtc;
+        }
 
         var groups = new List<Group>
         {
             new("Všetky", _ => true),
             new("Obľúbené", c => c.Favorite),
-            new("Nedávne", c => recent.Contains(c.Address)),
+            new("Nedávne", c => recent.Contains(AddressKey(c)), WithUnsaved: true),
         };
         groups.AddRange(_computers.Select(c => c.Department).Where(d => d.Length > 0)
             .Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase)
             .Select(d => new Group(d, c => string.Equals(c.Department, d, StringComparison.CurrentCultureIgnoreCase))));
 
         var current = (Groups.SelectedItem as Group)?.Title ?? "Všetky";
-        var items = groups.Select(g => g with { Count = _computers.Count(g.Filter) }).ToList();
+        var items = groups.Select(g => g with { Count = Source(g).Count(g.Filter) }).ToList();
         _loading = true;
         Groups.ItemsSource = items;
         Groups.SelectedItem = items.FirstOrDefault(g => g.Title == current) ?? items[0];
@@ -98,7 +129,7 @@ public partial class MainWindow : Window
         var id = select ?? Selected?.Id;
         var group = Groups.SelectedItem as Group;
         var query = Search.Text?.Trim() ?? "";
-        var shown = _computers.Where(c => group?.Filter(c) ?? true)
+        var shown = Source(group).Where(c => group?.Filter(c) ?? true)
             .Where(c => query.Length == 0 || new[] { c.Name, c.Address, c.Room, c.Note }
                 .Any(v => v.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
             .ToList();
@@ -107,19 +138,29 @@ public partial class MainWindow : Window
         List.SelectedItem = shown.FirstOrDefault(c => c.Id == id) ?? shown.FirstOrDefault();
         _loading = false;
         Empty.IsVisible = _computers.Count == 0;
-        Status.Text = $"{shown.Count} z {_computers.Count} počítačov";
+        Status.Text = $"Zobrazené: {shown.Count} · v zozname: {_computers.Count}";
         ShowDetails();
     }
+
+    private static (string, int) AddressKey(Computer c) => (c.Address.ToLowerInvariant(), c.Port);
+
+    private IEnumerable<Computer> Source(Group? g) =>
+        g?.WithUnsaved == true ? _computers.Concat(_unsaved).OrderByDescending(c => _lastUsed.GetValueOrDefault(c.Id)) : _computers;
 
     private void ShowDetails()
     {
         var c = Selected;
         Details.IsVisible = c is not null;
         if (c is null) return;
+        var unsaved = c.Id < 0;
         DetailName.Text = c.Name;
-        DetailPlace.Text = string.Join(" · ", new[] { c.Department, c.Room }.Where(v => v.Length > 0));
-        DetailInfo.Text = $"Adresa: {c.Address}\nPort: {c.Port}\nSystém: {c.System}\nŠifrovanie: nie" +
-                          (c.Note.Length > 0 ? $"\nPoznámka: {c.Note}" : "");
+        DetailPlace.Text = unsaved
+            ? $"Rýchle pripojenie · {_lastUsed.GetValueOrDefault(c.Id).ToLocalTime():dd.MM.yyyy HH:mm}"
+            : string.Join(" · ", new[] { c.Department, c.Room }.Where(v => v.Length > 0));
+        DetailInfo.Text = $"Adresa: {c.Address}\nPort: {c.Port}" + (unsaved ? "\nV zozname: nie" : $"\nSystém: {c.System}") +
+                          "\nŠifrovanie: nie" + (c.Note.Length > 0 ? $"\nPoznámka: {c.Note}" : "");
+        AddRecentButton.IsVisible = unsaved;
+        FavoriteButton.IsVisible = EditButton.IsVisible = DeleteButton.IsVisible = !unsaved;
         ExternalButton.IsVisible = ViewerPath().Length > 0;
         ExternalButton.Content = $"Otvoriť cez {ViewerName}";
         FavoriteButton.Content = c.Favorite ? "Odobrať z obľúbených" : "Pridať medzi obľúbené";
@@ -128,7 +169,7 @@ public partial class MainWindow : Window
     private static Control GroupRow(Group g)
     {
         var row = new DockPanel();
-        var count = new TextBlock { Text = g.Count.ToString(), Foreground = Brush.Parse("#5B6B7D") };
+        var count = new TextBlock { Text = g.Count.ToString(), Foreground = AppTheme.Brush("Muted") };
         DockPanel.SetDock(count, Dock.Right);
         row.Children.Add(count);
         row.Children.Add(new TextBlock { Text = g.Title, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -138,7 +179,8 @@ public partial class MainWindow : Window
     private Control ComputerRow(Computer c)
     {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("3*,3*,2*,2*,2*") };
-        var (state, color) = !_online.TryGetValue(c.Id, out var up) ? ("neoverené", "#5B6B7D")
+        var (state, color) = c.Id < 0 && !_online.ContainsKey(c.Id) ? ("mimo zoznamu", "#8A5A00")
+            : !_online.TryGetValue(c.Id, out var up) ? ("neoverené", "#5B6B7D")
             : up ? ("● Online", "#107C10") : ("○ Nedostupný", "#8A5A00");
         var cells = new[] { c.Name, c.Address, c.System, c.Room, state };
         for (var i = 0; i < cells.Length; i++)
@@ -180,17 +222,81 @@ public partial class MainWindow : Window
         return saved.Length > 0 && File.Exists(saved) ? saved : Viewer.Detect();
     }
 
-    private async Task ChooseViewer() => await Guard(async () =>
+    private void ApplyTheme(string name)
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        AppTheme.Apply(name);
+        ViaLogo.IsVisible = AppTheme.Current == AppTheme.Via;
+        IconLogo.IsVisible = !ViaLogo.IsVisible;
+    }
+
+    private async Task OpenSettings()
+    {
+        var current = new AppSettings(AppTheme.Current, ViewerPath(), _db.GetSetting("updates") != "0", _db.GetSetting("splash") != "0");
+        if (await Dialogs.Settings(this, current, () => CheckUpdates(quiet: false)) is not { } s) return;
+        _db.SetSetting("theme", s.Theme);
+        if (s.ViewerPath != current.ViewerPath) _db.SetSetting("viewer", s.ViewerPath);
+        _db.SetSetting("updates", s.Updates ? "1" : "0");
+        _db.SetSetting("splash", s.Splash ? "1" : "0");
+        ApplyTheme(s.Theme);
+        Reload(Selected?.Id);
+    }
+
+    private Release? _release;
+
+    /// <summary>Zistí novú verziu. Vráti text pre okno nastavení.</summary>
+    private async Task<string> CheckUpdates(bool quiet)
+    {
+        try
         {
-            Title = $"Vyberte spustiteľný súbor ({(OperatingSystem.IsMacOS() ? "vncviewer v TigerVNC.app" : "tvnviewer.exe")})",
-        });
-        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
-        _db.SetSetting("viewer", path);
-        ShowDetails();
-        Status.Text = $"Vlastný prehliadač: {path}";
-    });
+            var latest = await Updater.CheckAsync();
+            if (latest is null || latest.Version <= Updates.Current)
+            {
+                UpdateButton.IsVisible = false;
+                return $"Verzia {Updates.Current.ToString(3)} je najnovšia.";
+            }
+            _release = latest;
+            UpdateButton.Content = $"Nová verzia {latest.Version.ToString(3)}";
+            UpdateButton.IsVisible = true;
+            return $"K dispozícii je verzia {latest.Version.ToString(3)}.";
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException
+                                       or KeyNotFoundException or InvalidOperationException)
+        {
+            if (!quiet) CrashLog.Write(e);
+            return "Nepodarilo sa spojiť s GitHubom.";
+        }
+    }
+
+    private async Task InstallUpdate()
+    {
+        if (_release is not { } r) return;
+        if (!Updater.CanInstall(r))
+        {
+            await Dialogs.OpenUrl(this, r.PageUrl);
+            return;
+        }
+        if (!await Dialogs.Confirm(this, $"Stiahnuť a nainštalovať verziu {r.Version.ToString(3)}? Program sa potom reštartuje.", "Aktualizovať"))
+            return;
+        UpdateButton.IsEnabled = false;
+        Status.Text = "Sťahujem aktualizáciu…";
+        try
+        {
+            await Updater.InstallAsync(r);
+            Close();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException
+                                       or UnauthorizedAccessException or InvalidDataException)
+        {
+            CrashLog.Write(e);
+            await Dialogs.Message(this, $"Aktualizácia sa nepodarila: {e.Message}\n\nNovú verziu si môžete stiahnuť ručne.");
+            await Dialogs.OpenUrl(this, r.PageUrl);
+        }
+        finally
+        {
+            UpdateButton.IsEnabled = true;
+            Status.Text = "";
+        }
+    }
 
     private async void ConnectExternal() => await Guard(() =>
     {
@@ -199,7 +305,7 @@ public partial class MainWindow : Window
         using var process = Process.Start(Viewer.StartInfo(path, c, viewOnly: false));
         _db.AddHistory(new HistoryEntry(DateTime.UtcNow, c.Name, c.Address, Reason.Text?.Trim() ?? "", false, c.Port));
         Reason.Text = "";
-        Reload(c.Id);
+        Reload(c.Id > 0 ? c.Id : null);
         Status.Text = $"Spustený {ViewerName} pre {c.Name}.";
         return Task.CompletedTask;
     });
@@ -248,8 +354,8 @@ public partial class MainWindow : Window
             });
             if (remember && entered is not null) _passwords[key] = entered;
             _db.AddHistory(new HistoryEntry(DateTime.UtcNow, c.Name, c.Address, reason, viewOnly, c.Port));
-            Reload(c.Id == 0 ? null : c.Id);
-            new SessionWindow(client, c, viewOnly, c.Id == 0 ? owner => AddToList(owner, c) : null).Show();
+            Reload(c.Id > 0 ? c.Id : null);
+            new SessionWindow(client, c, viewOnly, c.Id <= 0 ? owner => AddToList(owner, c with { Id = 0 }) : null).Show();
             return true;
         }
         catch (VncAuthException)

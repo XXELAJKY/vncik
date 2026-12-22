@@ -154,6 +154,31 @@ public sealed class CoreTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("v0.4.0", "0.4.0")]
+    [InlineData("0.5", "0.5.0")]
+    [InlineData("V1.2.3", "1.2.3")]
+    public void ReadsReleaseVersions(string tag, string expected)
+    {
+        Assert.True(Updates.TryVersion(tag, out var v));
+        Assert.Equal(Version.Parse(expected), v);
+    }
+
+    [Fact]
+    public void ParsesReleaseAndIgnoresForeignLinks()
+    {
+        var release = Updates.Parse("""
+            {"tag_name":"v0.5.0","html_url":"https://github.com/XXELAJKY/vncik/releases/tag/v0.5.0","assets":[
+              {"name":"Via.VNC-win-arm64.zip","browser_download_url":"https://github.com/XXELAJKY/vncik/releases/download/v0.5.0/Via.VNC-win-arm64.zip"},
+              {"name":"Via.VNC-win-x64.zip","browser_download_url":"https://example.com/zle.zip"}]}
+            """);
+        Assert.NotNull(release);
+        Assert.Equal(new Version(0, 5, 0), release.Version);
+        Assert.Single(release.Assets);
+        Assert.True(release.Assets.ContainsKey(Updates.AssetName("win-arm64")));
+        Assert.Null(Updates.Parse("""{"tag_name":"latest"}"""));
+    }
+
     [Fact]
     public void KeepsHistoryAndSettings()
     {

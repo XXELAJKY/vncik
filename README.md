@@ -2,22 +2,22 @@
 
 Lokálny správca vzdialených pripojení pre Windows a macOS. Pripája sa na existujúce TightVNC servery (a na Zdieľanie obrazovky v macOS).
 
-**Stav:** verzia 0.3 na testovanie. Pripojenie je overené proti TightVNC a TigerVNC serveru na Linuxe; TightVNC server na Windows, macOS a import skutočného exportu z RealVNC ešte overené neboli.
+**Stav:** verzia 0.4 na testovanie. Pripojenie je overené proti TightVNC a TigerVNC serveru na Linuxe; TightVNC server na Windows, macOS a import skutočného exportu z RealVNC ešte overené neboli.
 
 ## Ako vyskúšať
-1. Stiahnite zostavenie z karty **Actions** (posledný úspešný beh *build*, časť *Artifacts*).
-2. Windows: rozbaľte a spustite `Via.VNC.exe`. macOS: rozbaľte vnútorný ZIP a `Via.VNC.app` presuňte do Aplikácií.
+1. Stiahnite balík z [Vydaní](https://github.com/XXELAJKY/vncik/releases/latest): `Via.VNC-win-x64.zip`, `Via.VNC-win-arm64.zip` (Windows na ARM), `Via.VNC-osx-arm64.zip` alebo `Via.VNC-osx-x64.zip`.
+2. Windows: rozbaľte do vlastného priečinka (napr. Dokumenty) a spustite `Via.VNC.exe`. macOS: rozbaľte a `Via.VNC.app` presuňte do Aplikácií.
 3. Program nie je podpísaný certifikátom, preto ho systém pri prvom spustení zablokuje. Windows: *Viac informácií → Aj tak spustiť*. macOS: *Nastavenia → Súkromie a bezpečnosť → Aj tak otvoriť*.
 
-Prehliadač vzdialenej plochy je súčasťou programu, nič ďalšie netreba inštalovať. Na klientskych počítačoch beží TightVNC server. Na Macu treba v Zdieľaní obrazovky povoliť prístup s VNC heslom.
+**Aktualizácie:** pri spustení program zistí novú verziu na GitHube a v pätičke ponúkne tlačidlo *Nová verzia*. Na Windows ju sám stiahne, vymení a reštartuje sa; na macOS otvorí stránku na stiahnutie. Dá sa vypnúť v *Nastaveniach*.
 
-**Rýchle pripojenie:** hore zadajte IP alebo názov počítača a stlačte *Pripojiť*. Adresu potom uložíte tlačidlom *Pridať do zoznamu* v okne relácie alebo neskôr z *Histórie*.
+**Nastavenia:** vzhľad Via alebo Microsoft 365, vlastný TightVNC Viewer, aktualizácie, úvodná obrazovka.
 
-**Windows na ARM:** stiahnite zostavenie `Via.VNC-win-arm64`, pre bežné počítače `win-x64`.
+**Rýchle pripojenie:** hore zadajte IP alebo názov počítača a stlačte *Pripojiť*. Adresu potom uložíte tlačidlom *Pridať do zoznamu* v okne relácie, v skupine *Nedávne* alebo v *Histórii*.
 
 Neočakávané chyby sa zapisujú do súboru `chyby.log` (Windows: `%LOCALAPPDATA%\ViaVnc`).
 
-Kto chce, môže popri vstavanom použiť vlastný nainštalovaný TightVNC Viewer (na Macu TigerVNC Viewer): nájde sa sám alebo sa vyberie tlačidlom *Nastaviť TightVNC…*, a potom pribudne tlačidlo *Otvoriť cez TightVNC Viewer*.
+Kto chce, môže popri vstavanom použiť vlastný nainštalovaný TightVNC Viewer (na Macu TigerVNC Viewer): nájde sa sám alebo sa vyberie v *Nastaveniach*, a potom pribudne tlačidlo *Otvoriť cez TightVNC Viewer*.
 
 Heslo sa neukladá na disk (voliteľne sa pamätá do zatvorenia programu). Spojenie nie je šifrované. Schránka a prenos súborov zatiaľ nie sú.
 
