@@ -1,0 +1,82 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ViaVnc.App.MainWindow" Title="Via.VNC" Width="1280" Height="800" MinWidth="1140" MinHeight="600"
+        Background="#F4F6F9" Foreground="#14202E" FontSize="14">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="#0E2A47" Height="60" Padding="16,0">
+      <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+        <Canvas Width="30" Height="30">
+          <Ellipse Canvas.Left="4" Canvas.Top="4" Width="22" Height="22" Stroke="White" StrokeThickness="4" />
+          <Ellipse Canvas.Left="10" Canvas.Top="10" Width="10" Height="10" Fill="#0A9BB0" />
+          <Ellipse Canvas.Left="20" Canvas.Top="4" Width="6" Height="6" Fill="#E6007E" />
+        </Canvas>
+        <TextBlock Text="Via.VNC" Foreground="White" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#DDE3EA" BorderThickness="0,1,0,0" Padding="12,4">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Text="Verzia 0.1" FontSize="12" Foreground="#5B6B7D" />
+        <TextBlock x:Name="Status" FontSize="12" Foreground="#5B6B7D" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Left" Width="220" Background="White" BorderBrush="#DDE3EA" BorderThickness="0,0,1,0" Padding="8,14">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Spacing="6">
+          <Button x:Name="HistoryButton" HorizontalAlignment="Stretch" Content="História" />
+          <Button x:Name="ViewerButton" HorizontalAlignment="Stretch" Content="VNC prehliadač…" />
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Top" Classes="label" Text="POČÍTAČE" Margin="12,0,0,6" />
+        <ListBox x:Name="Groups" Background="Transparent" />
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Right" Width="300" Background="#F8FAFC" BorderBrush="#DDE3EA" BorderThickness="1,0,0,0" Padding="18,16,6,16">
+      <ScrollViewer>
+        <StackPanel x:Name="Details" Spacing="12" Margin="0,0,12,0">
+          <StackPanel>
+            <TextBlock x:Name="DetailName" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="DetailPlace" FontSize="12" Foreground="#5B6B7D" TextWrapping="Wrap" />
+          </StackPanel>
+          <Border Background="White" BorderBrush="#DDE3EA" BorderThickness="1" CornerRadius="8" Padding="14,12">
+            <TextBlock x:Name="DetailInfo" LineHeight="24" TextWrapping="Wrap" />
+          </Border>
+          <TextBlock Classes="label" Text="DÔVOD / ČÍSLO POŽIADAVKY" />
+          <TextBox x:Name="Reason" MaxLength="200" />
+          <Button x:Name="ConnectButton" Classes="primary" MinHeight="44" HorizontalAlignment="Stretch" Content="Pripojiť a ovládať" />
+          <Button x:Name="WatchButton" MinHeight="44" HorizontalAlignment="Stretch" Content="Iba sledovať" />
+          <Button x:Name="FavoriteButton" HorizontalAlignment="Stretch" />
+          <Button x:Name="EditButton" HorizontalAlignment="Stretch" Content="Upraviť" />
+          <Button x:Name="DeleteButton" HorizontalAlignment="Stretch" Content="Odstrániť" Foreground="#A4262C" />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <DockPanel Margin="18,16">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,14">
+        <TextBox x:Name="Search" PlaceholderText="Hľadať podľa názvu, adresy alebo miestnosti" />
+        <Button Grid.Column="1" x:Name="AddButton" Content="+ Pridať" />
+        <Button Grid.Column="2" x:Name="ImportButton" Content="Importovať" />
+        <Button Grid.Column="3" x:Name="ExportButton" Content="Exportovať" />
+        <Button Grid.Column="4" x:Name="RefreshButton" Content="Obnoviť" />
+      </Grid>
+      <Border Background="White" BorderBrush="#DDE3EA" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" BorderBrush="#DDE3EA" BorderThickness="0,0,0,1" Padding="12,10">
+            <Grid ColumnDefinitions="3*,3*,2*,2*,2*">
+              <TextBlock Classes="label" Text="POČÍTAČ" />
+              <TextBlock Grid.Column="1" Classes="label" Text="ADRESA" />
+              <TextBlock Grid.Column="2" Classes="label" Text="SYSTÉM" />
+              <TextBlock Grid.Column="3" Classes="label" Text="MIESTNOSŤ" />
+              <TextBlock Grid.Column="4" Classes="label" Text="STAV" />
+            </Grid>
+          </Border>
+          <Panel>
+            <ListBox x:Name="List" Background="Transparent" />
+            <TextBlock x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#5B6B7D"
+                       Text="Zoznam je prázdny. Pridajte počítač alebo importujte export." />
+          </Panel>
+        </DockPanel>
+      </Border>
+    </DockPanel>
+  </DockPanel>
+</Window>

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ViaVnc.App/ViaVnc.App.csproj" />
+    <Project Path="src/ViaVnc.Core/ViaVnc.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ViaVnc.Tests/ViaVnc.Tests.csproj" />
+  </Folder>
+</Solution>

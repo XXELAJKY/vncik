@@ -1,0 +1,40 @@
+name: build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, rid: win-x64 }
+          - { os: macos-latest, rid: osx-arm64 }
+          - { os: macos-latest, rid: osx-x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/ViaVnc.Tests -c Release
+      - run: dotnet publish src/ViaVnc.App -c Release -r ${{ matrix.rid }} --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o out
+      - run: rm -f out/*.pdb
+        shell: bash
+      - name: macOS aplikácia
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "dist/Via.VNC.app/Contents/MacOS"
+          cp -R out/. "dist/Via.VNC.app/Contents/MacOS/"
+          cp packaging/Info.plist "dist/Via.VNC.app/Contents/Info.plist"
+          codesign --force --deep --sign - "dist/Via.VNC.app"
+          codesign --verify --deep --strict "dist/Via.VNC.app"
+          ditto -c -k --keepParent "dist/Via.VNC.app" "Via.VNC-${{ matrix.rid }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Via.VNC-${{ matrix.rid }}
+          path: ${{ runner.os == 'macOS' && format('Via.VNC-{0}.zip', matrix.rid) || 'out' }}

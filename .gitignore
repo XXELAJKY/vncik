@@ -7,3 +7,6 @@ obj/
 *.zip
 export*/
 .env
+publish/
+out/
+dist/
