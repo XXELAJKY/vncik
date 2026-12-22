@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>Via.VNC – konzola technika</title>
+<style>
+body{margin:0}
+a{color:#087F91;text-decoration:none}a:hover{color:#0B5563}
+</style>
+</head>
+<body>
+<div style="width:1280px;height:800px;display:flex;flex-direction:column;background:#F4F6F9;color:#14202E;font-family:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;font-size:14px;line-height:20px;overflow:hidden">
+  <header style="height:60px;flex:none;background:#0E2A47;color:#FFFFFF;display:flex;align-items:center;gap:12px;padding:0 16px">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="9" fill="none" stroke="#FFFFFF" stroke-width="4"></circle><circle cx="15" cy="15" r="5" fill="#0A9BB0"></circle><circle cx="23" cy="7" r="3" fill="#E6007E"></circle></svg>
+    <div style="display:flex;flex-direction:column"><span style="font-size:16px;font-weight:700">Via.VNC</span><span style="font-size:12px;line-height:16px;color:#B8C7D9"><br></span></div>
+    <div style="flex:1"></div>
+    <span style="background:rgba(255,255,255,0.1);border-radius:999px;padding:4px 14px;font-size:13px">● Lokálna databáza</span>
+    <span style="color:#B8C7D9;font-size:13px">technik</span>
+  </header>
+  <div style="flex:1;display:flex;min-height:0">
+    <nav style="width:240px;flex:none;box-sizing:border-box;background:#FFFFFF;border-right:1px solid #DDE3EA;padding:14px 12px;display:flex;flex-direction:column;gap:4px">
+      <span style="font-size:12px;font-weight:600;color:#5B6B7D;padding:4px 12px">POČÍTAČE</span>
+      <div style="height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-radius:8px;background:#E3F3F6;color:#0B5563;font-weight:600"><span>Všetky</span><span>6</span></div>
+      <div style="height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 12px"><span>Obľúbené</span><span style="color:#5B6B7D">2</span></div>
+      <div style="height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 12px"><span>Nedávne</span><span style="color:#5B6B7D">3</span></div>
+      <span style="font-size:12px;font-weight:600;color:#5B6B7D;padding:14px 12px 4px">ODDELENIA</span>
+      <div style="height:40px;display:flex;align-items:center;padding:0 12px">Oddelenie A</div>
+      <div style="height:40px;display:flex;align-items:center;padding:0 12px">Oddelenie B</div>
+      <div style="height:40px;display:flex;align-items:center;padding:0 12px">Oddelenie C</div>
+      <div style="height:40px;display:flex;align-items:center;padding:0 12px">Oddelenie D</div>
+      <div style="flex:1"></div>
+      <div style="height:40px;display:flex;align-items:center;padding:0 12px">Nastavenia</div>
+    </nav>
+    <main style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;padding:16px 18px">
+      <div style="font-size:15px;font-weight:600;color:#0E2A47">Počítače <span style="color:#8A98A8">›</span> Všetky</div>
+      <div style="display:flex;gap:8px">
+        <label for="q" style="position:absolute;left:-9999px">Hľadať počítač</label>
+        <input id="q" placeholder="Hľadať podľa názvu, IP, používateľa alebo miestnosti" style="flex:1;height:36px;box-sizing:border-box;border:1px solid #C9D3DE;border-radius:6px;padding:0 12px;font:inherit;background:#FFFFFF">
+        <button style="height:36px;padding:0 14px;border:1px solid #C9D3DE;border-radius:6px;background:#FFFFFF;font:inherit;color:#14202E">+ Pridať</button><button style="height:36px;padding:0 14px;border:1px solid #C9D3DE;border-radius:6px;background:#FFFFFF;font:inherit;color:#14202E">Importovať</button><button style="height:36px;padding:0 14px;border:1px solid #C9D3DE;border-radius:6px;background:#FFFFFF;font:inherit;color:#14202E">Exportovať</button>
+        <button style="height:36px;padding:0 14px;border:1px solid #C9D3DE;border-radius:6px;background:#FFFFFF;font:inherit;color:#14202E">Obnoviť</button>
+      </div>
+      <section style="background:#FFFFFF;border:1px solid #DDE3EA;border-radius:8px;overflow:hidden">
+        <div style="display:grid;grid-template-columns:1.2fr 1.2fr 0.9fr 0.9fr 0.9fr;gap:8px;padding:10px 12px;border-bottom:1px solid #DDE3EA;font-size:12px;font-weight:600;color:#5B6B7D"><span>POČÍTAČ</span><span>PRIHLÁSENÝ</span><span>SYSTÉM</span><span>MIESTNOSŤ</span><span>STAV</span></div>
+        <div style="display:grid;grid-template-columns:1.2fr 1.2fr 0.9fr 0.9fr 0.9fr;gap:8px;padding:12px;background:#D3EEF2;border-bottom:1px solid #EDEDED"><span style="font-weight:600">PC-DEMO-01</span><span>pouzivatel.a</span><span>Windows</span><span>A 114</span><span style="color:#107C10">● Online</span></div>
+        <div style="display:grid;grid-template-columns:1.2fr 1.2fr 0.9fr 0.9fr 0.9fr;gap:8px;padding:12px;border-bottom:1px solid #EDEDED"><span style="font-weight:600">PC-DEMO-02</span><span>pouzivatel.b</span><span>macOS</span><span>A 116</span><span style="color:#107C10">● Online</span></div>
+        <div style="display:grid;grid-template-columns:1.2fr 1.2fr 0.9fr 0.9fr 0.9fr;gap:8px;padding:12px;border-bottom:1px solid #EDEDED"><span style="font-weight:600">PC-DEMO-03</span><span style="color:#5B6B7D">nikto</span><span>Windows</span><span>B 2.08</span><span style="color:#107C10">● Online</span></div>
+        <div style="display:grid;grid-template-columns:1.2fr 1.2fr 0.9fr 0.9fr 0.9fr;gap:8px;padding:12px;border-bottom:1px solid #EDEDED"><span style="font-weight:600">PC-DEMO-04</span><span>pouzivatel.c</span><span>Ubuntu</span><span>C 021</span><span style="color:#8A5A00">● Obsadený</span></div>
+        <div style="display:grid;grid-template-columns:1.2fr 1.2fr 0.9fr 0.9fr 0.9fr;gap:8px;padding:12px;border-bottom:1px solid #EDEDED"><span style="font-weight:600">PC-DEMO-05</span><span style="color:#5B6B7D">nikto</span><span>Fedora</span><span>D 3</span><span style="color:#5B6B7D">○ Offline</span></div>
+        <div style="display:grid;grid-template-columns:1.2fr 1.2fr 0.9fr 0.9fr 0.9fr;gap:8px;padding:12px"><span style="font-weight:600">PC-DEMO-06</span><span>pouzivatel.d</span><span>macOS</span><span>D 5</span><span style="color:#107C10">● Online</span></div>
+      </section>
+    </main>
+    <aside style="width:300px;flex:none;box-sizing:border-box;background:#F8FAFC;border-left:1px solid #DDE3EA;padding:16px 18px;display:flex;flex-direction:column;gap:14px">
+      <div><div style="font-size:15px;font-weight:600">PC-DEMO-01</div><div style="font-size:12px;color:#5B6B7D">Oddelenie A · A 114</div></div>
+      <div style="background:#FFFFFF;border:1px solid #DDE3EA;border-radius:8px;padding:12px 14px;display:grid;grid-template-columns:96px 1fr;gap:8px;font-size:13px">
+        <span style="color:#5B6B7D">IP adresa</span><span>192.0.2.21</span>
+        <span style="color:#5B6B7D">Systém</span><span>Windows 11</span>
+        <span style="color:#5B6B7D">Server</span><span>TightVNC · port 5900</span>
+        <span style="color:#5B6B7D">Šifrovanie</span><span style="color:#8A5A00">nie</span>
+      </div>
+      <label for="why" style="font-size:12px;font-weight:600;color:#5B6B7D">DÔVOD / ČÍSLO POŽIADAVKY</label>
+      <input id="why" value="HD-0000 (ukážka)" style="height:36px;box-sizing:border-box;border:1px solid #C9D3DE;border-radius:6px;padding:0 12px;font:inherit;background:#FFFFFF">
+      <a href="relacia.html" style="height:44px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:#087F91;color:#FFFFFF;font-weight:600">Pripojiť a ovládať</a>
+      <button style="height:44px;border:1px solid #C9D3DE;border-radius:6px;background:#FFFFFF;font:inherit;color:#14202E">Iba sledovať</button>
+      <button style="height:44px;border:1px solid #C9D3DE;border-radius:6px;background:#FFFFFF;font:inherit;color:#14202E">Preniesť súbory</button>
+    </aside>
+  </div>
+  <footer style="height:26px;flex:none;background:#FFFFFF;border-top:1px solid #DDE3EA;display:flex;justify-content:space-between;align-items:center;padding:0 12px;font-size:12px;color:#5B6B7D"><span>6 počítačov · lokálna databáza · ukážkové údaje</span><span>Verzia 0.1 návrh</span></footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,9 @@
+bin/
+obj/
+*.vnc
+*.csv
+*.db
+*.sqlite
+*.zip
+export*/
+.env
