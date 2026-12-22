@@ -14,7 +14,7 @@
     </Border>
     <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#DDE3EA" BorderThickness="0,1,0,0" Padding="12,4">
       <DockPanel>
-        <TextBlock DockPanel.Dock="Right" Text="Verzia 0.1" FontSize="12" Foreground="#5B6B7D" />
+        <TextBlock DockPanel.Dock="Right" Text="Verzia 0.2" FontSize="12" Foreground="#5B6B7D" />
         <TextBlock x:Name="Status" FontSize="12" Foreground="#5B6B7D" TextTrimming="CharacterEllipsis" />
       </DockPanel>
     </Border>
@@ -23,7 +23,6 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Spacing="6">
           <Button x:Name="HistoryButton" HorizontalAlignment="Stretch" Content="História" />
-          <Button x:Name="ViewerButton" HorizontalAlignment="Stretch" Content="VNC prehliadač…" />
         </StackPanel>
         <TextBlock DockPanel.Dock="Top" Classes="label" Text="POČÍTAČE" Margin="12,0,0,6" />
         <ListBox x:Name="Groups" Background="Transparent" />

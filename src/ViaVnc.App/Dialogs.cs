@@ -25,6 +25,20 @@ internal static class Dialogs
         return window.ShowDialog<bool>(owner);
     }
 
+    public static Task<(string, bool)?> Password(Window owner, string computer)
+    {
+        var box = new TextBox { PasswordChar = '●', MaxLength = 64 };
+        var remember = new CheckBox { Content = "Zapamätať do zatvorenia programu" };
+        var ok = new Button { Content = "Pripojiť", IsDefault = true, Classes = { "primary" } };
+        var cancel = new Button { Content = "Zrušiť", IsCancel = true };
+        var form = new StackPanel { Spacing = 8, Children = { Body($"VNC heslo pre {computer}"), box, remember } };
+        var window = Create("Prihlásenie", 380, form, Buttons(cancel, ok));
+        window.Opened += (_, _) => box.Focus();
+        cancel.Click += (_, _) => window.Close(null);
+        ok.Click += (_, _) => window.Close(((string, bool)?)(box.Text ?? "", remember.IsChecked == true));
+        return window.ShowDialog<(string, bool)?>(owner);
+    }
+
     public static Task History(Window owner, List<HistoryEntry> history)
     {
         var lines = history.Select(h => $"{h.TimeUtc.ToLocalTime():dd.MM.yyyy HH:mm}  {h.Computer} ({h.Address})" +

@@ -21,7 +21,7 @@ public sealed record Computer
         return null;
     }
 
-    // Adresa ide na príkazový riadok prehliadača a môže pochádzať z importu:
+    // Adresa ide do sieťového pripojenia a môže pochádzať z importu:
     // nesmie vyzerať ako prepínač ani obsahovať medzery či iné znaky.
     public static bool IsValidAddress(string address)
     {

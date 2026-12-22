@@ -1,5 +1,4 @@
-using System.ComponentModel;
-using System.Diagnostics;
+using System.Net.Sockets;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
@@ -29,8 +28,8 @@ public partial class MainWindow : Window
         _db = db;
         InitializeComponent();
 
-        Groups.ItemTemplate = new FuncDataTemplate<Group>((g, _) => GroupRow(g));
-        List.ItemTemplate = new FuncDataTemplate<Computer>((c, _) => ComputerRow(c));
+        Groups.ItemTemplate = new FuncDataTemplate<Group>((g, _) => g is null ? new Panel() : GroupRow(g));
+        List.ItemTemplate = new FuncDataTemplate<Computer>((c, _) => c is null ? new Panel() : ComputerRow(c));
 
         Groups.SelectionChanged += (_, _) => { if (!_loading) ShowList(); };
         List.SelectionChanged += (_, _) => { if (!_loading) ShowDetails(); };
@@ -52,7 +51,6 @@ public partial class MainWindow : Window
         ExportButton.Click += async (_, _) => await Guard(Export);
         RefreshButton.Click += async (_, _) => await Guard(Probe);
         HistoryButton.Click += async (_, _) => await Guard(() => Dialogs.History(this, _db.History()));
-        ViewerButton.Click += async (_, _) => await Guard(ChooseViewer);
 
         Reload();
     }
@@ -152,7 +150,7 @@ public partial class MainWindow : Window
             var results = await Task.WhenAll((List.ItemsSource as IEnumerable<Computer> ?? []).Select(async c =>
             {
                 await limit.WaitAsync();
-                try { return (c.Id, Up: await Viewer.IsReachableAsync(c, TimeSpan.FromSeconds(2))); }
+                try { return (c.Id, Up: await Reachability.IsReachableAsync(c, TimeSpan.FromSeconds(2))); }
                 finally { limit.Release(); }
             }));
             foreach (var (id, up) in results) _online[id] = up;
@@ -161,40 +159,47 @@ public partial class MainWindow : Window
         finally { RefreshButton.IsEnabled = true; }
     }
 
+    // Heslá sú len v pamäti, do zatvorenia programu. Na disk sa nezapisujú.
+    private readonly Dictionary<long, string> _passwords = [];
+    private bool _connecting;
+
     private async void Connect(bool viewOnly) => await Guard(async () =>
     {
-        if (Selected is not { } c) return;
-        var path = ViewerPath();
-        if (path.Length == 0)
+        if (Selected is not { } c || _connecting) return;
+        _connecting = true;
+        ConnectButton.IsEnabled = WatchButton.IsEnabled = false;
+        var reason = Reason.Text?.Trim() ?? "";
+        Status.Text = $"Pripájam sa na {c.Name}…";
+        try
         {
-            await Dialogs.Message(this, "Nenašiel som VNC prehliadač. Nainštalujte TightVNC Viewer (Windows) alebo " +
-                                        "TigerVNC Viewer (macOS), alebo ho vyberte tlačidlom „VNC prehliadač…“.");
-            return;
+            string? entered = null;
+            var remember = false;
+            var client = await RfbClient.ConnectAsync(c.Address, c.Port, async () =>
+            {
+                if (_passwords.TryGetValue(c.Id, out var known)) return known;
+                if (await Dialogs.Password(this, c.Name) is not { } answer) return null;
+                (entered, remember) = answer;
+                return entered;
+            });
+            if (remember && entered is not null) _passwords[c.Id] = entered;
+            _db.AddHistory(new HistoryEntry(DateTime.UtcNow, c.Name, c.Address, reason, viewOnly));
+            Reason.Text = "";
+            Reload(c.Id);
+            new SessionWindow(client, c, viewOnly).Show();
         }
-        using var process = Process.Start(Viewer.StartInfo(path, c, viewOnly));
-        _db.AddHistory(new HistoryEntry(DateTime.UtcNow, c.Name, c.Address, Reason.Text?.Trim() ?? "", viewOnly));
-        Reason.Text = "";
-        Reload(c.Id);
-        Status.Text = $"Spustený prehliadač pre {c.Name}.";
-    });
-
-    private string ViewerPath()
-    {
-        var saved = _db.GetSetting("viewer");
-        return saved.Length > 0 && File.Exists(saved) ? saved : Viewer.Detect();
-    }
-
-    private async Task ChooseViewer()
-    {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        catch (VncAuthException)
         {
-            Title = "Vyberte VNC prehliadač (tvnviewer alebo vncviewer)",
-        });
-        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
-        // Na macOS je aplikácia priečinok .app; vyberie sa spustiteľný súbor v nej.
-        _db.SetSetting("viewer", path);
-        Status.Text = $"Prehliadač: {path}";
-    }
+            _passwords.Remove(c.Id);
+            throw;
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            _connecting = false;
+            ConnectButton.IsEnabled = WatchButton.IsEnabled = true;
+            Status.Text = "";
+        }
+    });
 
     private async Task Edit(Computer computer) => await Guard(async () =>
     {
@@ -249,7 +254,7 @@ public partial class MainWindow : Window
     {
         try { await action(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException or ArgumentException
-                                       or InvalidOperationException or InvalidDataException or Win32Exception
+                                       or InvalidOperationException or InvalidDataException or SocketException
                                        or System.Text.Json.JsonException or Microsoft.Data.Sqlite.SqliteException)
         {
             await Dialogs.Message(this, e.Message);
