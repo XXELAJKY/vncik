@@ -2,7 +2,7 @@
 
 Lokálny správca vzdialených pripojení pre Windows a macOS. Pripája sa na existujúce TightVNC servery (a na Zdieľanie obrazovky v macOS).
 
-**Stav:** verzia 0.4 na testovanie. Pripojenie je overené proti TightVNC a TigerVNC serveru na Linuxe; TightVNC server na Windows, macOS a import skutočného exportu z RealVNC ešte overené neboli.
+**Stav:** verzia 0.5 na testovanie. Pripojenie je overené proti TightVNC a TigerVNC serveru na Linuxe; TightVNC server na Windows, macOS a import skutočného exportu z RealVNC ešte overené neboli.
 
 ## Ako vyskúšať
 1. Stiahnite balík z [Vydaní](https://github.com/XXELAJKY/vncik/releases/latest): `Via.VNC-win-x64.zip`, `Via.VNC-win-arm64.zip` (Windows na ARM), `Via.VNC-osx-arm64.zip` alebo `Via.VNC-osx-x64.zip`.
@@ -12,6 +12,8 @@ Lokálny správca vzdialených pripojení pre Windows a macOS. Pripája sa na ex
 **Aktualizácie:** pri spustení program zistí novú verziu na GitHube a v pätičke ponúkne tlačidlo *Nová verzia*. Na Windows ju sám stiahne, vymení a reštartuje sa; na macOS otvorí stránku na stiahnutie. Dá sa vypnúť v *Nastaveniach*.
 
 **Nastavenia:** vzhľad Via alebo Microsoft 365, vlastný TightVNC Viewer, aktualizácie, úvodná obrazovka.
+
+**Import z RealVNC:** *Importovať ▾ → Priečinok so súbormi .vnc…* načíta naraz všetky súbory .vnc v priečinku aj v podpriečinkoch (podpriečinok = oddelenie). Cez *Súbory…* sa dá vybrať viac súborov naraz (.vnc, .zip, .csv, .json). Počítač s rovnakou adresou a portom sa aktualizuje, nepridá sa druhýkrát. Heslá zo súborov sa nenačítavajú.
 
 **Rýchle pripojenie:** hore zadajte IP alebo názov počítača a stlačte *Pripojiť*. Adresu potom uložíte tlačidlom *Pridať do zoznamu* v okne relácie, v skupine *Nedávne* alebo v *Histórii*.
 

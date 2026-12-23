@@ -74,7 +74,7 @@
       <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,14">
         <TextBox x:Name="Search" PlaceholderText="Hľadať podľa názvu, adresy alebo miestnosti" />
         <Button Grid.Column="1" x:Name="AddButton" Content="+ Pridať" />
-        <Button Grid.Column="2" x:Name="ImportButton" Content="Importovať" />
+        <Button Grid.Column="2" x:Name="ImportButton" Content="Importovať ▾" />
         <Button Grid.Column="3" x:Name="ExportButton" Content="Exportovať" />
         <Button Grid.Column="4" x:Name="RefreshButton" Content="Obnoviť" />
       </Grid>

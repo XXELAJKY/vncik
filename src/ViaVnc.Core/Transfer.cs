@@ -139,28 +139,106 @@ public static class Transfer
             case ".json": return FromJson(File.ReadAllText(path));
             case ".vnc":
                 var one = FromVncFile(File.ReadAllText(path), Path.GetFileName(path));
-                return one is null ? new ImportResult([], [Path.GetFileName(path)]) : new ImportResult([one], []);
+                return one is null
+                    ? new ImportResult([], [$"{Path.GetFileName(path)}: chýba alebo je neplatná adresa (Host)"])
+                    : new ImportResult([one], []);
             case ".zip": return FromZip(path);
             default: throw new FormatException("Podporované sú súbory .zip, .vnc, .csv a .json.");
         }
     }
 
+    private const int MaxVncBytes = 64 * 1024;
+    private const int MaxFiles = 20000;
+
     private static ImportResult FromZip(string path)
     {
         var result = new ImportResult([], []);
         using var zip = ZipFile.OpenRead(path);
-        foreach (var entry in zip.Entries.Where(e => e.Name.EndsWith(".vnc", StringComparison.OrdinalIgnoreCase)))
+        var entries = zip.Entries.Where(e => e.Name.EndsWith(".vnc", StringComparison.OrdinalIgnoreCase)).ToList();
+        var folders = entries.Select(e => Path.GetDirectoryName(e.FullName.Replace('\\', '/'))?.Replace('\\', '/') ?? "").ToList();
+        var common = CommonTop(folders);
+        for (var i = 0; i < entries.Count; i++)
         {
+            var entry = entries[i];
             // Nič sa nerozbaľuje na disk; obmedzí sa len veľkosť čítaného obsahu.
-            if (entry.Length > 64 * 1024 || result.Computers.Count >= 20000) { result.Skipped.Add(entry.Name); continue; }
+            if (result.Computers.Count >= MaxFiles) { result.Skipped.Add($"{entry.FullName}: priveľa súborov"); continue; }
+            if (entry.Length > MaxVncBytes) { result.Skipped.Add($"{entry.FullName}: súbor je príliš veľký"); continue; }
             using var reader = new StreamReader(entry.Open());
-            var folder = Path.GetDirectoryName(entry.FullName.Replace('\\', '/'))?.Replace('\\', '/') ?? "";
-            var computer = FromVncFile(reader.ReadToEnd(), entry.Name, folder);
-            if (computer is null) result.Skipped.Add(entry.Name);
-            else result.Computers.Add(computer);
+            Add(result, reader.ReadToEnd(), entry.Name, entry.FullName, Department(folders[i], common));
         }
         return result;
     }
+
+    /// <summary>
+    /// Všetky súbory .vnc v priečinku a jeho podpriečinkoch. Podpriečinok (cesta od vybraného priečinka) je oddelenie.
+    /// Skryté, systémové a prepojené priečinky (odkazy) sa preskočia.
+    /// </summary>
+    public static ImportResult FromFolder(string folder)
+    {
+        var result = new ImportResult([], []);
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true, IgnoreInaccessible = true, MatchCasing = MatchCasing.CaseInsensitive,
+            AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
+        };
+        var root = Path.GetFullPath(folder);
+        foreach (var file in Directory.EnumerateFiles(root, "*.vnc", options).Order(StringComparer.OrdinalIgnoreCase))
+        {
+            var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (result.Computers.Count + result.Skipped.Count >= MaxFiles) { result.Skipped.Add($"{relative}: priveľa súborov"); break; }
+            var info = new FileInfo(file);
+            if (info.Length > MaxVncBytes) { result.Skipped.Add($"{relative}: súbor je príliš veľký"); continue; }
+            string text;
+            try { text = File.ReadAllText(file); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                result.Skipped.Add($"{relative}: nedá sa prečítať");
+                continue;
+            }
+            var dir = Path.GetDirectoryName(relative)?.Replace('\\', '/') ?? "";
+            Add(result, text, info.Name, relative, dir);
+        }
+        return result;
+    }
+
+    /// <summary>Viac súborov naraz (.vnc, .zip, .csv, .json). Chyba jedného súboru nezastaví ostatné.</summary>
+    public static ImportResult FromFiles(IEnumerable<string> paths)
+    {
+        var result = new ImportResult([], []);
+        foreach (var path in paths)
+        {
+            try
+            {
+                var one = FromFile(path);
+                result.Computers.AddRange(one.Computers);
+                result.Skipped.AddRange(one.Skipped);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException
+                                           or InvalidDataException or JsonException)
+            {
+                result.Skipped.Add($"{Path.GetFileName(path)}: {e.Message}");
+            }
+        }
+        return result;
+    }
+
+    private static void Add(ImportResult result, string content, string fileName, string shownName, string department)
+    {
+        var computer = FromVncFile(content, fileName, department);
+        if (computer is null) result.Skipped.Add($"{shownName}: chýba alebo je neplatná adresa (Host)");
+        else result.Computers.Add(computer);
+    }
+
+    // Ak sú všetky súbory v jednom spoločnom priečinku (napr. zbalený celý priečinok), ten sa za oddelenie nepovažuje.
+    private static string CommonTop(List<string> folders)
+    {
+        if (folders.Count == 0 || folders.Any(f => f.Length == 0)) return "";
+        var first = folders[0].Split('/')[0];
+        return folders.All(f => f == first || f.StartsWith(first + "/", StringComparison.Ordinal)) ? first : "";
+    }
+
+    private static string Department(string folder, string common) =>
+        common.Length == 0 ? folder : folder.Length > common.Length ? folder[(common.Length + 1)..] : "";
 
     private static ImportResult Checked(IEnumerable<(Computer Computer, string Where)> items)
     {

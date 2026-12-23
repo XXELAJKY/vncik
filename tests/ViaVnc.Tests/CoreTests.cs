@@ -84,13 +84,64 @@ public sealed class CoreTests : IDisposable
         var c = r.Computers.Single();
         Assert.Equal(("PC-DEMO-07", "192.0.2.7", "Oddelenie A"), (c.Name, c.Address, c.Department));
         Assert.DoesNotContain("00112233", Transfer.ToJson(r.Computers) + Transfer.ToCsv(r.Computers));
-        Assert.Equal("prazdny.vnc", r.Skipped.Single());
+        Assert.StartsWith("prazdny.vnc:", r.Skipped.Single());
+    }
 
-        static void Write(ZipArchive zip, string name, string text)
+    private static void Write(ZipArchive zip, string name, string text)
+    {
+        using var w = new StreamWriter(zip.CreateEntry(name).Open());
+        w.Write(text);
+    }
+
+    [Fact]
+    public void ZippedFolderIsNotADepartment()
+    {
+        var path = Path.Combine(_dir, "zbaleny.zip");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
         {
-            using var w = new StreamWriter(zip.CreateEntry(name).Open());
-            w.Write(text);
+            Write(zip, "Export/a.vnc", "Host=192.0.2.31\n");
+            Write(zip, "Export/Oddelenie B/b.vnc", "Host=192.0.2.32\n");
         }
+        var r = Transfer.FromFile(path);
+        Assert.Equal(["", "Oddelenie B"], r.Computers.OrderBy(c => c.Address).Select(c => c.Department));
+    }
+
+    [Fact]
+    public void ImportsWholeFolderOfVncFiles()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(_dir, "realvnc"));
+        var sub = Directory.CreateDirectory(Path.Combine(root.FullName, "Oddelenie C"));
+        File.WriteAllText(Path.Combine(root.FullName, "PC-DEMO-41.vnc"), "Host=192.0.2.41\r\nPassword=aabbccdd\r\n");
+        File.WriteAllText(Path.Combine(sub.FullName, "PC-DEMO-42.VNC"), "FriendlyName=Recepcia\nHost=192.0.2.42:1\n");
+        File.WriteAllText(Path.Combine(sub.FullName, "zly.vnc"), "Host=-x\n");
+        File.WriteAllText(Path.Combine(sub.FullName, "poznamka.txt"), "Host=192.0.2.99\n");
+        File.WriteAllBytes(Path.Combine(root.FullName, "velky.vnc"), new byte[70 * 1024]);
+
+        var r = Transfer.FromFolder(root.FullName);
+        var list = r.Computers.OrderBy(c => c.Address).ToList();
+        Assert.Equal(2, list.Count);
+        Assert.Equal(("PC-DEMO-41", 5900, ""), (list[0].Name, list[0].Port, list[0].Department));
+        Assert.Equal(("Recepcia", 5901, "Oddelenie C"), (list[1].Name, list[1].Port, list[1].Department));
+        Assert.Equal(2, r.Skipped.Count);
+        Assert.Contains(r.Skipped, s => s.StartsWith("Oddelenie C/zly.vnc:"));
+        Assert.Contains(r.Skipped, s => s.StartsWith("velky.vnc:") && s.Contains("veľký"));
+        Assert.DoesNotContain("aabbccdd", Transfer.ToJson(r.Computers));
+
+        // opakovaný import nič nezdvojí
+        var db = new Database(Path.Combine(_dir, "f.db"));
+        Assert.Equal((2, 0), db.Import(r.Computers));
+        Assert.Equal((0, 2), db.Import(Transfer.FromFolder(root.FullName).Computers));
+    }
+
+    [Fact]
+    public void ImportsSeveralFilesAndKeepsGoingAfterABadOne()
+    {
+        var a = Path.Combine(_dir, "a.vnc"); File.WriteAllText(a, "Host=192.0.2.51\n");
+        var b = Path.Combine(_dir, "b.json"); File.WriteAllText(b, "{ nie je json");
+        var c = Path.Combine(_dir, "c.vnc"); File.WriteAllText(c, "Host=192.0.2.52::5905\n");
+        var r = Transfer.FromFiles([a, b, c]);
+        Assert.Equal(["192.0.2.51", "192.0.2.52"], r.Computers.Select(x => x.Address));
+        Assert.StartsWith("b.json:", r.Skipped.Single());
     }
 
     [Theory]

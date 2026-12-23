@@ -1,3 +1,4 @@
+using Avalonia.Controls.Primitives;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Net.Sockets;
@@ -52,7 +53,11 @@ public partial class MainWindow : Window
         });
         ConnectButton.Click += (_, _) => Connect(viewOnly: false);
         WatchButton.Click += (_, _) => Connect(viewOnly: true);
-        ImportButton.Click += async (_, _) => await Guard(Import);
+        var importFiles = new MenuItem { Header = "Súbory… (.vnc, .zip, .csv, .json)" };
+        var importFolder = new MenuItem { Header = "Priečinok so súbormi .vnc…" };
+        importFiles.Click += async (_, _) => await Guard(ImportFiles);
+        importFolder.Click += async (_, _) => await Guard(ImportFolder);
+        ImportButton.Flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft, Items = { importFiles, importFolder } };
         ExportButton.Click += async (_, _) => await Guard(Export);
         RefreshButton.Click += async (_, _) => await Guard(Probe);
         SettingsButton.Click += async (_, _) => await Guard(OpenSettings);
@@ -404,19 +409,44 @@ public partial class MainWindow : Window
         Reload();
     }
 
-    private async Task Import()
+    private async Task ImportFiles()
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Import zoznamu počítačov",
-            FileTypeFilter = [new FilePickerFileType("Export (zip, vnc, csv, json)") { Patterns = ["*.zip", "*.vnc", "*.csv", "*.json"] }],
+            Title = "Import zoznamu počítačov (môžete vybrať viac súborov)",
+            AllowMultiple = true,
+            FileTypeFilter = [new FilePickerFileType("Export (vnc, zip, csv, json)") { Patterns = ["*.vnc", "*.zip", "*.csv", "*.json"] }],
         });
-        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
-        var result = Transfer.FromFile(path);
+        var paths = files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+        if (paths.Count == 0) return;
+        await FinishImport(await Task.Run(() => Transfer.FromFiles(paths)), paths.Count == 1 ? Path.GetFileName(paths[0]) : $"{paths.Count} súborov");
+    }
+
+    private async Task ImportFolder()
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Priečinok so súbormi .vnc (prehľadajú sa aj podpriečinky)",
+        });
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } path) return;
+        Status.Text = "Načítavam súbory .vnc…";
+        var result = await Task.Run(() => Transfer.FromFolder(path));
+        Status.Text = "";
+        if (result.Computers.Count == 0 && result.Skipped.Count == 0)
+        {
+            await Dialogs.Message(this, "V priečinku ani v podpriečinkoch nie sú žiadne súbory .vnc.");
+            return;
+        }
+        await FinishImport(result, Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)));
+    }
+
+    private async Task FinishImport(ImportResult result, string source)
+    {
         var (added, updated) = _db.Import(result.Computers);
         Reload();
-        var message = $"Pridané: {added}\nAktualizované: {updated}\nPreskočené: {result.Skipped.Count}";
-        if (result.Skipped.Count > 0) message += "\n\n" + string.Join("\n", result.Skipped.Take(8));
+        var message = $"Import: {source}\n\nPridané: {added}\nAktualizované: {updated}\nPreskočené: {result.Skipped.Count}";
+        if (result.Skipped.Count > 0)
+            message += "\n\n" + string.Join("\n", result.Skipped.Take(10)) + (result.Skipped.Count > 10 ? $"\n… a ďalšie ({result.Skipped.Count - 10})" : "");
         await Dialogs.Message(this, message);
     }
 
