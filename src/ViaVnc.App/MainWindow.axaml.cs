@@ -35,12 +35,19 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         Groups.ItemTemplate = new FuncDataTemplate<Group>((g, _) => g is null ? new Panel() : GroupRow(g));
-        List.ItemTemplate = new FuncDataTemplate<Computer>((c, _) => c is null ? new Panel() : ComputerRow(c));
+        _table = new ComputerTable(List, _db);
+        _table.SortChanged += () => ShowList();
+        Closing += (_, _) => _table.Save();
 
         Groups.SelectionChanged += (_, _) => { if (!_loading) ShowList(); };
         List.SelectionChanged += (_, _) => { if (!_loading) ShowDetails(); };
         List.DoubleTapped += (_, _) => Connect(viewOnly: false);
-        List.KeyDown += (_, e) => { if (e.Key == Key.Enter) Connect(viewOnly: false); };
+        List.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            Connect(viewOnly: false);
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Search.TextChanged += (_, _) => ShowList();
 
         AddButton.Click += async (_, _) => await Edit(new Computer());
@@ -87,7 +94,9 @@ public partial class MainWindow : Window
         Reload();
     }
 
-    private Computer? Selected => List.SelectedItem as Computer;
+    private readonly ComputerTable _table;
+
+    private Computer? Selected => (List.SelectedItem as ComputerRow)?.Computer;
 
     private void Reload(long? select = null)
     {
@@ -138,9 +147,11 @@ public partial class MainWindow : Window
             .Where(c => query.Length == 0 || new[] { c.Name, c.Address, c.Room, c.Note }
                 .Any(v => v.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
             .ToList();
+        var rows = _table.Sort(shown, Row).Select(Row).ToList();
         _loading = true;
-        List.ItemsSource = shown;
-        List.SelectedItem = shown.FirstOrDefault(c => c.Id == id) ?? shown.FirstOrDefault();
+        List.ItemsSource = rows;
+        List.SelectedItem = rows.FirstOrDefault(r => r.Computer.Id == id) ?? rows.FirstOrDefault();
+        if (List.SelectedItem is { } selected) List.ScrollIntoView(selected, null);
         _loading = false;
         Empty.IsVisible = _computers.Count == 0;
         Status.Text = $"Zobrazené: {shown.Count} · v zozname: {_computers.Count}";
@@ -181,22 +192,12 @@ public partial class MainWindow : Window
         return row;
     }
 
-    private Control ComputerRow(Computer c)
+    private ComputerRow Row(Computer c)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("3*,3*,2*,2*,2*") };
         var (state, color) = c.Id < 0 && !_online.ContainsKey(c.Id) ? ("mimo zoznamu", "#8A5A00")
             : !_online.TryGetValue(c.Id, out var up) ? ("neoverené", "#5B6B7D")
             : up ? ("● Online", "#107C10") : ("○ Nedostupný", "#8A5A00");
-        var cells = new[] { c.Name, c.Address, c.System, c.Room, state };
-        for (var i = 0; i < cells.Length; i++)
-        {
-            var text = new TextBlock { Text = cells[i], TextTrimming = TextTrimming.CharacterEllipsis, Margin = new(0, 0, 8, 0) };
-            if (i == 0) text.FontWeight = FontWeight.SemiBold;
-            if (i == 4) text.Foreground = Brush.Parse(color);
-            Grid.SetColumn(text, i);
-            grid.Children.Add(text);
-        }
-        return grid;
+        return new ComputerRow(c, state, color);
     }
 
     // Stav = či odpovedá port VNC. Overí sa len na požiadanie, najviac 32 naraz.
@@ -207,7 +208,7 @@ public partial class MainWindow : Window
         try
         {
             using var limit = new SemaphoreSlim(32);
-            var results = await Task.WhenAll((List.ItemsSource as IEnumerable<Computer> ?? []).Select(async c =>
+            var results = await Task.WhenAll((List.ItemsSource as IEnumerable<ComputerRow> ?? []).Select(r => r.Computer).Select(async c =>
             {
                 await limit.WaitAsync();
                 try { return (c.Id, Up: await Reachability.IsReachableAsync(c, TimeSpan.FromSeconds(2))); }

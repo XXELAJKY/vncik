@@ -80,17 +80,8 @@
       </Grid>
       <Border Background="White" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{DynamicResource CardRadius}" ClipToBounds="True">
         <DockPanel>
-          <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="12,10">
-            <Grid ColumnDefinitions="3*,3*,2*,2*,2*">
-              <TextBlock Classes="label" Text="POČÍTAČ" />
-              <TextBlock Grid.Column="1" Classes="label" Text="ADRESA" />
-              <TextBlock Grid.Column="2" Classes="label" Text="SYSTÉM" />
-              <TextBlock Grid.Column="3" Classes="label" Text="MIESTNOSŤ" />
-              <TextBlock Grid.Column="4" Classes="label" Text="STAV" />
-            </Grid>
-          </Border>
           <Panel>
-            <ListBox x:Name="List" Background="Transparent" />
+            <DataGrid x:Name="List" Background="Transparent" />
             <TextBlock x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"
                        Text="Zoznam je prázdny. Pridajte počítač alebo importujte export." />
           </Panel>
